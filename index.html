@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>에이셀로 후기 인증</title><meta name="robots" content="noindex">
+<style>
+body{word-break:keep-all;font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f4f5f9;margin:0;padding:20px;color:#222}
+.card{max-width:480px;margin:0 auto;background:#fff;border-radius:14px;padding:24px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h1{font-size:20px;margin:0 0 8px}
+p.d{font-size:14px;line-height:1.6;color:#555;margin:0 0 8px}
+label{display:block;font-weight:600;font-size:15px;margin:18px 0 6px}
+small{display:block;color:#888;font-weight:400;font-size:13px;margin-top:2px}
+input[type=text],input[type=tel]{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #ddd;border-radius:8px}
+input[type=file]{font-size:15px;width:100%}
+img.pv{display:none;max-width:100%;max-height:200px;margin-top:8px;border-radius:8px;border:1px solid #eee}
+button{width:100%;margin-top:26px;padding:14px;font-size:17px;font-weight:700;color:#fff;background:#3b3bd6;border:0;border-radius:10px}
+button:disabled{background:#aaa}
+#msg{margin-top:14px;font-size:14px;text-align:center;color:#d33}
+.done{text-align:center;padding:40px 0;font-size:17px;line-height:1.7}
+</style></head><body><div class="card" id="card">
+<h1>에이셀로 후기 인증</h1>
+<p class="d">후기를 남겨 주셔서 감사해요!<br>주문 내역 캡처와 후기 캡처를 올려 주시면<br>확인 후 매주 금요일에 결제 금액 그대로 입금해 드려요.</p>
+<p class="d">로그인은 필요 없어요.<br>올려 주신 사진은 에이셀로 담당자만 볼 수 있어요.</p>
+<label>이름<small>신청 폼에 적은 이름 (입금받을 계좌 이름)</small></label><input type="text" id="name" maxlength="30">
+<label>전화번호</label><input type="tel" id="phone" maxlength="13" placeholder="01012345678">
+<label>주문 내역 캡처<small>이름과 결제 금액이 보이게</small></label><input type="file" id="order" accept="image/*"><img class="pv" id="pv1">
+<label>후기 캡처<small>첫 줄 「구매 비용을 지원받아 작성한 후기입니다」가 보이게</small></label><input type="file" id="review" accept="image/*"><img class="pv" id="pv2">
+<button id="btn" onclick="go()">올리기</button><div id="msg"></div>
+</div>
+<script>
+var API="https://script.google.com/macros/s/AKfycbyykZ4SGnw4t6d9m_grymqle9DcVmaf3VxQgZKcM4LclsLR5T5TBuS4CPSfKgGb_nZ5/exec";
+function pv(i,p){document.getElementById(i).addEventListener('change',function(){var f=this.files[0];var e=document.getElementById(p);if(f){e.src=URL.createObjectURL(f);e.style.display='block';}});}
+pv('order','pv1');pv('review','pv2');
+function shrink(file){return new Promise(function(res,rej){var img=new Image();img.onload=function(){var m=1600,w=img.width,h=img.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res({data:c.toDataURL('image/jpeg',0.85).split(',')[1],type:'image/jpeg'});};img.onerror=function(){var r=new FileReader();r.onload=function(){res({data:String(r.result).split(',')[1],type:file.type||'image/jpeg'});};r.onerror=rej;r.readAsDataURL(file);};img.src=URL.createObjectURL(file);});}
+function say(t){document.getElementById('msg').textContent=t;}
+async function go(){var n=document.getElementById('name').value.trim(),p=document.getElementById('phone').value.replace(/[^0-9]/g,''),o=document.getElementById('order').files[0],r=document.getElementById('review').files[0];
+if(!n)return say('이름을 적어 주세요');if(p.length<10)return say('전화번호를 확인해 주세요');if(!o)return say('주문 내역 캡처를 올려 주세요');if(!r)return say('후기 캡처를 올려 주세요');
+var b=document.getElementById('btn');b.disabled=true;b.textContent='올리는 중...';say('');
+var od,rd;try{od=await shrink(o);rd=await shrink(r);}catch(e){b.disabled=false;b.textContent='올리기';return say('사진을 읽지 못했어요. 다른 캡처로 다시 시도해 주세요');}
+var ok=function(){document.getElementById('card').innerHTML='<div class="done">올려 주셔서 감사해요! 😊<br>확인 후 매주 금요일에 입금해 드릴게요.</div>';};
+var fail=function(m){b.disabled=false;b.textContent='올리기';say('올리지 못했어요: '+(m||'잠시 후 다시 시도해 주세요'));};
+try{var res=await fetch(API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:n,phone:p,order:od,review:rd})});var j=await res.json();if(j.ok)ok();else fail(j.error);}catch(e){fail('인터넷 연결을 확인하고 다시 시도해 주세요');}}
+</script></body></html>
