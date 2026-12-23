@@ -25,14 +25,23 @@ button:disabled{background:#aaa}
 </div>
 <script>
 var API="https://script.google.com/macros/s/AKfycbyykZ4SGnw4t6d9m_grymqle9DcVmaf3VxQgZKcM4LclsLR5T5TBuS4CPSfKgGb_nZ5/exec";
-function pv(i,p){document.getElementById(i).addEventListener('change',function(){var f=this.files[0];var e=document.getElementById(p);if(f){e.src=URL.createObjectURL(f);e.style.display='block';}});}
+var READY={order:null,review:null};
+function shrink(file){return new Promise(function(res,rej){var done=false,t=setTimeout(function(){if(!done){done=true;rej(new Error('timeout'));}},20000);
+var fin=function(v){if(!done){done=true;clearTimeout(t);res(v);}},bad=function(e){if(!done){done=true;clearTimeout(t);rej(e);}};
+var r0=new FileReader();r0.onerror=function(){bad(r0.error||new Error('read'));};
+r0.onload=function(){var url=String(r0.result);var img=new Image();
+img.onload=function(){try{var m=1600,w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);var d=c.toDataURL('image/jpeg',0.85);if(d.length<1000)throw new Error('blank');fin({data:d.split(',')[1],type:'image/jpeg'});}catch(e){fin({data:url.split(',')[1],type:file.type||'image/jpeg'});}};
+img.onerror=function(){fin({data:url.split(',')[1],type:file.type||'image/jpeg'});};img.src=url;};
+r0.readAsDataURL(file);});}
+function pv(i,p){document.getElementById(i).addEventListener('change',function(){var f=this.files[0];var e=document.getElementById(p);READY[i]=null;say('');if(!f){e.style.display='none';return;}
+READY[i]=shrink(f).then(function(v){e.src='data:'+v.type+';base64,'+v.data;e.style.display='block';return v;},function(err){e.style.display='none';say('이 사진을 열지 못했어요. 갤러리에서 사진을 다시 골라 주세요');throw err;});READY[i].catch(function(){});});}
 pv('order','pv1');pv('review','pv2');
-function shrink(file){return new Promise(function(res,rej){var img=new Image();img.onload=function(){var m=1600,w=img.width,h=img.height,s=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res({data:c.toDataURL('image/jpeg',0.85).split(',')[1],type:'image/jpeg'});};img.onerror=function(){var r=new FileReader();r.onload=function(){res({data:String(r.result).split(',')[1],type:file.type||'image/jpeg'});};r.onerror=rej;r.readAsDataURL(file);};img.src=URL.createObjectURL(file);});}
 function say(t){document.getElementById('msg').textContent=t;}
 async function go(){var n=document.getElementById('name').value.trim(),p=document.getElementById('phone').value.replace(/[^0-9]/g,''),o=document.getElementById('order').files[0],r=document.getElementById('review').files[0];
-if(!n)return say('이름을 적어 주세요');if(p.length<10)return say('전화번호를 확인해 주세요');if(!o)return say('주문 내역 캡처를 올려 주세요');if(!r)return say('후기 캡처를 올려 주세요');
+if(!n)return say('이름을 적어 주세요');if(p.length<10)return say('전화번호를 확인해 주세요');if(!o||!READY.order)return say('주문 내역 캡처를 올려 주세요');if(!r||!READY.review)return say('후기 캡처를 올려 주세요');
 var b=document.getElementById('btn');b.disabled=true;b.textContent='올리는 중...';say('');
-var od,rd;try{od=await shrink(o);rd=await shrink(r);}catch(e){b.disabled=false;b.textContent='올리기';return say('사진을 읽지 못했어요. 다른 캡처로 다시 시도해 주세요');}
+var od,rd;try{od=await READY.order;}catch(e){b.disabled=false;b.textContent='올리기';return say('주문 캡처를 열지 못했어요. 사진을 다시 골라 주세요');}
+try{rd=await READY.review;}catch(e){b.disabled=false;b.textContent='올리기';return say('후기 캡처를 열지 못했어요. 사진을 다시 골라 주세요');}
 var ok=function(){document.getElementById('card').innerHTML='<div class="done">올려 주셔서 감사해요! 😊<br>확인 후 매주 금요일에 입금해 드릴게요.</div>';};
 var fail=function(m){b.disabled=false;b.textContent='올리기';say('올리지 못했어요: '+(m||'잠시 후 다시 시도해 주세요'));};
 try{var res=await fetch(API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:n,phone:p,order:od,review:rd})});var j=await res.json();if(j.ok)ok();else fail(j.error);}catch(e){fail('인터넷 연결을 확인하고 다시 시도해 주세요');}}
